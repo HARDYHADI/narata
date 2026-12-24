@@ -7,6 +7,7 @@ import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.share
 import AuthCallbackPage from "../app/auth/callback/page";
 import LoginPage from "../app/login/page";
 import BambooBoard from "../components/bamboo-board";
+import FortuneCard from "../components/fortune-card";
 import GameDetail from "../components/game-detail";
 import GameList from "../components/game-list";
 import MemberGate from "../components/member-gate";
@@ -263,11 +264,11 @@ const openBamboo = () => {
 };
 
 test("사이드바에서 지금 보는 메뉴를 표시한다", async () => {
-  for (const [path, current] of [["/", "밸런스 게임"], ["/games/g1", "밸런스 게임"], ["/bamboo", "대나무숲"]]) {
+  for (const [path, current] of [["/", "밸런스 게임"], ["/games/g1", "밸런스 게임"], ["/bamboo", "대나무숲"], ["/fortune", "오늘의 운세"]]) {
     visit(path);
     open(<MemberGate>내용</MemberGate>);
-    const links = await screen.findAllByRole("link", { name: /밸런스 게임|대나무숲/ });
-    assert.deepEqual(links.map((link) => link.getAttribute("href")), ["/", "/bamboo"]);
+    const links = await screen.findAllByRole("link", { name: /밸런스 게임|대나무숲|오늘의 운세/ });
+    assert.deepEqual(links.map((link) => link.getAttribute("href")), ["/", "/bamboo", "/fortune"]);
     assert.deepEqual(links.filter((link) => link.getAttribute("aria-current")).map((link) => link.textContent), [current]);
     cleanup();
   }
@@ -312,6 +313,36 @@ test("대나무숲에 이름 없이 글을 쓰고, 내가 쓴 글만 지울 수 
   await waitFor(() => assert.ok(!screen.queryByText("치킨도 싫어")));
   assert.deepEqual(backend.posts.map((row) => row.id), ["p1"]);
   assert.equal(localStorage.getItem("bamboo-delete-keys"), "{}");
+});
+
+test("공감을 누르면 개수가 늘고, 다시 누르면 취소된다", async () => {
+  openBamboo();
+  assert.equal((await button("웃겨요 2")).getAttribute("aria-pressed"), "false");
+  await click("웃겨요 2");
+  assert.equal((await button("웃겨요 3")).getAttribute("aria-pressed"), "true");
+  await click("화끈해요 0");
+  await button("화끈해요 1");
+  await click("웃겨요 3");
+  assert.equal((await button("웃겨요 2")).getAttribute("aria-pressed"), "false");
+  await button("화끈해요 1");
+});
+
+test("공감에 실패하면 알리고 개수를 바꾸지 않는다", async () => {
+  muteExpectedErrors();
+  backend.failing = "set_bamboo_reaction";
+  openBamboo();
+  await click("웃겨요 2");
+  await screen.findByRole("alert");
+  await button("웃겨요 2");
+});
+
+test("오늘의 운세를 내 이름으로 보여준다", async () => {
+  visit("/fortune");
+  open(<MemberGate><FortuneCard /></MemberGate>);
+  await screen.findByRole("heading", { name: "민수의 오늘의 운세" });
+  screen.getByRole("img", { name: /별 5개 중 [1-5]개/ });
+  screen.getByText("연애운");
+  screen.getByText("행운의 아이템");
 });
 
 test("대나무숲 글 등록에 실패하면 쓰던 글을 남긴다", async () => {

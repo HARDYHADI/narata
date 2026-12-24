@@ -80,6 +80,16 @@ label input { color: var(--text); }
 .option-a:hover, .option-a[aria-pressed="true"] { border-color: var(--a); }
 .option-b:hover, .option-b[aria-pressed="true"] { border-color: var(--b); }
 
+.reactions { display: flex; flex-wrap: wrap; gap: 8px; }
+.reaction { min-width: 52px; min-height: 44px; padding: 6px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 22px; cursor: pointer; }
+.reaction[aria-pressed="true"] { background: var(--b-soft); border-color: var(--b); }
+
+.stars { color: var(--a); font-size: 28px; line-height: 1; letter-spacing: 2px; }
+.fortune-text { font-size: 18px; }
+.fortune-details { display: grid; gap: 4px; margin: 0; }
+.fortune-details dt { color: var(--muted); font-size: 14px; }
+.fortune-details dd { margin: 0 0 8px; }
+
 .comments { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .comments .body, .post-body { white-space: pre-wrap; }
 .badge { padding: 0 8px; border-radius: 6px; font-weight: 500; }

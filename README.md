@@ -4,7 +4,9 @@
 
 **밸런스 게임**(`/`): 문제를 내고, 둘 중 하나를 고르고, 댓글을 단다. 고르기 전에는 남의 선택과 댓글이 보이지 않는다.
 
-**대나무숲**(`/bamboo`): 멤버끼리 보는 익명 게시판. 글쓴이를 DB 에 저장하지 않는다. 글을 쓸 때 받은 삭제 키를 그 브라우저에만 보관하므로, 다른 기기에서는 자기 글도 지울 수 없다. Supabase 의 API 로그에는 요청 기록이 따로 남을 수 있다.
+**대나무숲**(`/bamboo`): 멤버끼리 보는 익명 게시판. 글쓴이를 DB 에 저장하지 않는다. 글을 쓸 때 받은 삭제 키를 그 브라우저에만 보관하므로, 다른 기기에서는 자기 글도 지울 수 없다. Supabase 의 API 로그에는 요청 기록이 따로 남을 수 있다. 공감 이모지는 중복을 막으려고 누른 사람을 DB 에 저장하지만, 사이트에는 개수만 보인다.
+
+**오늘의 운세**(`/fortune`): 외부 서비스 없이 `lib/fortune/messages.ts` 의 문구에서 고른다. 한국 시간 자정에 바뀐다.
 
 - Next.js 16 (App Router) / React 19 / TypeScript
 - Supabase (Postgres + 구글 로그인). 접근 제한은 전부 DB 의 RLS 정책이 맡는다.
@@ -53,6 +55,7 @@ update public.balance_member set name = '새 이름' where name = '기존 이름
 | `balance_vote` | 문제마다 한 사람당 하나의 선택 |
 | `balance_comment` | 댓글 |
 | `bamboo_post` | 대나무숲 글과 삭제 키의 해시 |
+| `bamboo_reaction` | 대나무숲 공감 이모지 |
 
 ## 배포
 

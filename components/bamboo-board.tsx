@@ -5,6 +5,7 @@ import { BAMBOO_BODY_LIMIT, createPost, deletePost, fetchPosts, type BambooPost 
 import { forgetDeleteKey, readDeleteKeys, saveDeleteKey } from "@/lib/bamboo/delete-keys";
 import { useAction } from "@/lib/balance/use-action";
 import { useMember } from "./member-gate";
+import ReactionBar from "./reaction-bar";
 
 /** 시각까지 보이면 누가 썼는지 짐작하기 쉬워 날짜만 보여준다. */
 const DATE_FORMAT = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium" });
@@ -62,6 +63,7 @@ function PostItem({ post, deleteKey, onChanged }: PostItemProps) {
   return (
     <article className="card">
       <p className="post-body">{post.body}</p>
+      <ReactionBar post={post} onChanged={onChanged} />
       <p className="meta">
         <time dateTime={post.createdAt.slice(0, 10)}>{DATE_FORMAT.format(new Date(post.createdAt))}</time>
         {deleteKey && (
