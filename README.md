@@ -27,6 +27,15 @@ insert into public.balance_member (email, name) values ('friend@example.com', '�
 
 명단에서 지우면 그 즉시 접근이 막힌다.
 
+## DB
+
+| 테이블 | 내용 |
+|---|---|
+| `balance_member` | 들어올 수 있는 구글 이메일과 표시 이름 |
+| `balance_game` | 질문과 선택지 두 개 |
+| `balance_vote` | 문제마다 한 사람당 하나의 선택 |
+| `balance_comment` | 댓글 |
+
 ## 배포
 
 - `main` 에 머지하면 Vercel(`narata-7f`)이 운영 배포하고, Supabase GitHub 통합이 `supabase/migrations/*.sql` 을 운영 DB 에 적용한다. 스키마 변경은 이 폴더로만 한다.
@@ -34,5 +43,5 @@ insert into public.balance_member (email, name) values ('friend@example.com', '�
 
 ## 이전 버전
 
-영화 리뷰 커뮤니티 코드는 `archive/narata-review-community` 태그에 있다. 그때 만든 테이블은 아직 DB 에 남아 있다.
-읽기 권한은 그대로이고, 외부(비로그인·로그인) 쓰기 권한은 `20261224060000_revoke_all_legacy_writes.sql` 에서 전부 회수한다. 테이블 삭제는 데이터를 확인한 뒤 별도 마이그레이션으로 한다.
+영화 리뷰 커뮤니티 코드는 `archive/narata-review-community` 태그에 있다. 그때의 테이블과 함수는 `20261224070000_drop_legacy_schema.sql` 에서 지웠다.
+`supabase/migrations/` 의 옛 파일은 운영 DB 의 적용 이력과 맞아야 하므로 지우거나 고치지 않는다.

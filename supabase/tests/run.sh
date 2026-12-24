@@ -20,7 +20,7 @@ for migration in migrations/*.sql; do
   echo "적용: $migration"
   run_sql < "$migration"
 done
-for sql_test in tests/balance_rls.sql tests/legacy_writes.sql; do
+for sql_test in tests/balance_rls.sql tests/schema.sql; do
   echo "테스트: $sql_test"
   run_sql < "$sql_test"
 done
