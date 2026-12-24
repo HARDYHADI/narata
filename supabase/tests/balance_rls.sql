@@ -1,6 +1,4 @@
--- 밸런스 게임 권한 테스트. 빈 임시 Postgres 에서만 실행한다(운영 DB 금지).
---   cat supabase/tests/auth_stub.sql supabase/migrations/20261224050000_balance_game.sql \
---       supabase/tests/balance_rls.sql | psql -v ON_ERROR_STOP=1 <임시 DB>
+-- 밸런스 게임 권한 테스트. `npm run test:db` 가 임시 DB 에서 실행한다(운영 DB 금지).
 begin;
 insert into auth.users (id) select (n || '0000000-0000-0000-0000-000000000000')::uuid from generate_series(1, 4) n;
 insert into auth.identities values

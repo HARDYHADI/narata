@@ -15,7 +15,7 @@ cp .env.example .env.local   # Supabase URL 과 anon 키 채우기
 npm run dev
 ```
 
-`npm test`(단위 테스트), `npm run build`(빌드), `supabase/tests/balance_rls.sql`(권한 테스트. 파일 상단 설명 참고)
+`npm test`(단위·화면 테스트), `npm run test:db`(DB 권한 테스트. Docker 필요), `npm run build`(빌드)
 
 ## 친구 추가
 
@@ -35,4 +35,4 @@ insert into public.balance_member (email, name) values ('friend@example.com', '�
 ## 이전 버전
 
 영화 리뷰 커뮤니티 코드는 `archive/narata-review-community` 태그에 있다. 그때 만든 테이블은 아직 DB 에 남아 있다.
-외부 쓰기 권한은 `20261224051000_revoke_legacy_board_writes.sql` 로 막았다. 테이블 삭제는 데이터를 확인한 뒤 별도 마이그레이션으로 한다.
+읽기 권한은 그대로이고, 외부(비로그인·로그인) 쓰기 권한은 `20261224060000_revoke_all_legacy_writes.sql` 에서 전부 회수한다. 테이블 삭제는 데이터를 확인한 뒤 별도 마이그레이션으로 한다.
