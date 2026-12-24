@@ -17,21 +17,21 @@ npm run dev
 
 `npm test`(단위·화면 테스트), `npm run test:db`(DB 권한 테스트. Docker 필요), `npm run build`(빌드)
 
-## 친구 추가
+## 참여
 
-명단에 있는 구글 계정만 들어올 수 있다. 이메일은 커밋하지 말고 Supabase SQL Editor 에서 소문자로 넣는다.
+구글로 로그인하면 구글 이름으로 자동 등록된다. **주소를 아는 사람은 누구나 들어올 수 있다.** 이메일은 `balance_member` 에 저장하지 않는다.
+
+표시 이름은 Supabase SQL Editor 에서 바꾼다.
 
 ```sql
-insert into public.balance_member (email, name) values ('friend@example.com', '표시 이름');
+update public.balance_member set name = '새 이름' where name = '기존 이름';
 ```
-
-명단에서 지우면 그 즉시 접근이 막힌다.
 
 ## DB
 
 | 테이블 | 내용 |
 |---|---|
-| `balance_member` | 들어올 수 있는 구글 이메일과 표시 이름 |
+| `balance_member` | 구글로 로그인한 사람과 표시 이름 |
 | `balance_game` | 질문과 선택지 두 개 |
 | `balance_vote` | 문제마다 한 사람당 하나의 선택 |
 | `balance_comment` | 댓글 |

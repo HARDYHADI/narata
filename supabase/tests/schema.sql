@@ -14,7 +14,7 @@ begin
 
   select string_agg(proname, ',' order by proname) into functions from pg_proc
     where pronamespace = 'public'::regnamespace;
-  if functions is distinct from 'balance_member_names,has_balance_vote,is_balance_member' then
+  if functions is distinct from 'balance_member_names,has_balance_vote,is_balance_member,join_balance' then
     raise exception 'FAIL: 예상과 다른 함수: %', functions;
   end if;
   raise notice 'ok: 밸런스 게임 함수만 있음';

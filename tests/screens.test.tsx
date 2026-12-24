@@ -56,17 +56,24 @@ test("비로그인이면 로그인 안내만 보인다", async () => {
   assert.equal(screen.queryByText("평생 하나만?"), null);
 });
 
-test("명단에 없는 계정은 막고 로그아웃은 열어둔다", async () => {
-  backend.isMember = false;
+test("구글로 로그인하면 자동 등록되고 이름과 문제가 바로 보인다", async () => {
   openList();
-  await screen.findByText(/친구 명단에 없는 계정/);
+  await screen.findByText("평생 하나만?");
+  assert.equal(backend.joined, true);
+  await screen.findByText("민수");
+});
+
+test("구글 계정이 아니면 막고 로그아웃은 열어둔다", async () => {
+  backend.isGoogleAccount = false;
+  openList();
+  await screen.findByText(/구글 계정으로만/);
   await button("로그아웃");
   assert.equal(screen.queryByText("평생 하나만?"), null);
 });
 
-test("멤버 확인에 실패하면 오류를 알린다", async () => {
+test("멤버 등록에 실패하면 오류를 알린다", async () => {
   muteExpectedErrors();
-  backend.failing = "is_balance_member";
+  backend.failing = "join_balance";
   openList();
   assert.match((await screen.findByRole("alert")).textContent!, /불러오지 못했어요/);
 });
