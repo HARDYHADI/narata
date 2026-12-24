@@ -3,106 +3,81 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
+import { safeNextPath } from "@/lib/auth/safe-next";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 function readNext(): string {
-  if (typeof window === "undefined") return "/";
-  const next = new URLSearchParams(window.location.search).get("next");
-  return next && next.startsWith("/") ? next : "/";
+  return safeNextPath(new URLSearchParams(window.location.search).get("next"));
 }
 
-export default function LoginPage() {
+/** 이미 로그인했으면 원래 가려던 곳으로 보낸다. 확인하는 동안 true. */
+function useRedirectIfSignedIn(): boolean {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
-  const [starting, setStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setChecking(false);
-      return;
-    }
-
     let cancelled = false;
-
-    (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+    async function check() {
+      const result = await getSupabaseClient()?.auth.getUser();
+      // 세션이 없는 것은 비로그인 방문자의 정상 상태라 기록하지 않는다.
+      if (result?.error && !isAuthSessionMissingError(result.error)) console.error(result.error);
       if (cancelled) return;
-
-      if (user) {
-        // Already logged in — nothing to do here, send them back.
-        router.replace(readNext());
-        return;
-      }
-
-      setChecking(false);
-    })();
-
+      if (result?.data.user) router.replace(readNext());
+      else setChecking(false);
+    }
+    void check();
     return () => {
       cancelled = true;
     };
   }, [router]);
 
-  async function handleGoogleLogin() {
+  return checking;
+}
+
+function useGoogleLogin() {
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function start() {
     const supabase = getSupabaseClient();
-    if (!supabase) {
-      setError("로그인 설정이 아직 완료되지 않았어요. 잠시 후 다시 시도해주세요.");
-      return;
-    }
+    if (!supabase) return setError("로그인 설정이 아직 완료되지 않았어요. 잠시 후 다시 시도해주세요.");
 
     setStarting(true);
     setError(null);
-
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(readNext())}`,
       },
     });
-
+    // 성공하면 브라우저가 구글 동의 화면으로 떠난다.
     if (oauthError) {
+      console.error(oauthError);
       setStarting(false);
       setError("구글 로그인을 시작하지 못했어요. 잠시 후 다시 시도해주세요.");
     }
-    // On success the browser navigates away to Google's consent screen, so
-    // there's nothing further to do in this component.
   }
 
-  if (checking) {
-    return null;
-  }
+  return { starting, error, start };
+}
+
+export default function LoginPage() {
+  const checking = useRedirectIfSignedIn();
+  const { starting, error, start } = useGoogleLogin();
+  if (checking) return null;
 
   return (
-    <div
-      className="wrap"
-      style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center" }}
-    >
-      <div className="card" style={{ padding: 40, width: "100%", maxWidth: 380, textAlign: "center" }}>
-        <Link href="/" className="logo" style={{ display: "inline-block", marginBottom: 24 }}>
-          <b>N</b>ㅏ라타
-        </Link>
-        <h1 style={{ fontSize: 24, margin: "0 0 8px" }}>로그인</h1>
-        <p className="muted" style={{ margin: "0 0 28px" }}>
-          평가, 리뷰, 컬렉션, 커뮤니티 활동을 하려면 로그인이 필요해요.
-        </p>
-        <button
-          type="button"
-          className="btn orange"
-          style={{ width: "100%" }}
-          onClick={handleGoogleLogin}
-          disabled={starting}
-        >
+    <main>
+      <div className="card auth-card">
+        <Link href="/" className="logo">narata</Link>
+        <h1>로그인</h1>
+        <p>친구 명단에 있는 구글 계정으로 로그인해주세요.</p>
+        <button type="button" className="btn primary" onClick={start} disabled={starting}>
           {starting ? "이동 중..." : "Google로 계속하기"}
         </button>
-        {error && (
-          <p className="muted" style={{ marginTop: 16, color: "var(--red)" }}>
-            {error}
-          </p>
-        )}
+        {error && <p className="error" role="alert">{error}</p>}
       </div>
-    </div>
+    </main>
   );
 }

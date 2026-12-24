@@ -1,0 +1,240 @@
+import "./dom";
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, mock, test } from "node:test";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import AuthCallbackPage from "../app/auth/callback/page";
+import LoginPage from "../app/login/page";
+import GameDetail from "../components/game-detail";
+import GameList from "../components/game-list";
+import MemberGate from "../components/member-gate";
+import { getSupabaseClient } from "../lib/supabase/client";
+import { FakeBackend, FRIEND, ME, seedSession } from "./fake-backend";
+
+let backend: FakeBackend;
+let replace: ReturnType<typeof mock.fn>;
+let push: ReturnType<typeof mock.fn>;
+
+beforeEach(() => {
+  backend = new FakeBackend();
+  backend.install();
+  seedSession(true);
+  replace = mock.fn();
+  push = mock.fn();
+  visit("/");
+  window.confirm = () => true;
+});
+afterEach(() => {
+  cleanup();
+  mock.restoreAll();
+});
+
+// 로그인 상태 동기화 채널이 열려 있으면 테스트 프로세스가 끝나지 않는다.
+after(async () => {
+  await getSupabaseClient()?.auth.dispose();
+  window.close();
+});
+
+const visit = (path: string) => window.history.replaceState(null, "", path);
+
+function open(page: React.ReactNode) {
+  const router = { replace, push, refresh() {}, back() {}, forward() {}, prefetch() {} };
+  return render(
+    <AppRouterContext.Provider value={router as never}>{page}</AppRouterContext.Provider>
+  );
+}
+const openList = () => open(<MemberGate><GameList /></MemberGate>);
+const openDetail = (id = "g1") => open(<MemberGate><GameDetail id={id} /></MemberGate>);
+const button = (name: RegExp | string) => screen.findByRole("button", { name });
+const click = async (name: RegExp | string) => fireEvent.click(await button(name));
+const muteExpectedErrors = () => mock.method(console, "error", () => {});
+
+test("비로그인이면 로그인 안내만 보인다", async () => {
+  seedSession(false);
+  openList();
+  await button("로그인하고 시작하기");
+  assert.equal(screen.queryByText("평생 하나만?"), null);
+});
+
+test("명단에 없는 계정은 막고 로그아웃은 열어둔다", async () => {
+  backend.isMember = false;
+  openList();
+  await screen.findByText(/친구 명단에 없는 계정/);
+  await button("로그아웃");
+  assert.equal(screen.queryByText("평생 하나만?"), null);
+});
+
+test("멤버 확인에 실패하면 오류를 알린다", async () => {
+  muteExpectedErrors();
+  backend.failing = "is_balance_member";
+  openList();
+  assert.match((await screen.findByRole("alert")).textContent!, /불러오지 못했어요/);
+});
+
+test("로그아웃하면 로그인 안내로 돌아간다", async () => {
+  openList();
+  await click("로그아웃");
+  await button("로그인하고 시작하기");
+});
+
+test("로그아웃 요청이 실패하면 이 기기에서는 나가고, 실패를 기록하고 알린다", async () => {
+  const logged = muteExpectedErrors();
+  backend.failing = "logout";
+  openList();
+  await click("로그아웃");
+  assert.match((await screen.findByRole("alert")).textContent!, /다른 기기에는 로그인이 남아/);
+  assert.ok(logged.mock.callCount() > 0);
+  await button("로그인하고 시작하기");
+});
+
+test("고르기 전엔 결과가 없고, 고르면 비율과 이름이 나온다", async () => {
+  openList();
+  await screen.findByText("고르면 결과와 댓글이 열려요");
+  assert.equal(screen.queryByText(/%/), null);
+  await click("라면");
+  assert.equal((await button(/라면.*50%.*민수/)).getAttribute("aria-pressed"), "true");
+  await button(/치킨.*50%.*영희/);
+  await click(/치킨/);
+  await button(/치킨.*100%/);
+  assert.equal(backend.votes.filter((vote) => vote.user_id === ME).length, 1);
+});
+
+test("투표에 실패하면 오류를 알린다", async () => {
+  muteExpectedErrors();
+  backend.failing = "POST balance_vote";
+  openList();
+  await click("라면");
+  assert.match((await screen.findByRole("alert")).textContent!, /처리하지 못했어요/);
+});
+
+test("문제를 내면 목록에 나오고, 빈 칸이면 저장하지 않는다", async () => {
+  openList();
+  await click("문제 내기");
+  assert.match((await screen.findByRole("alert")).textContent!, /모두 적어주세요/);
+  assert.equal(backend.games.length, 1);
+  for (const [label, value] of [["질문", "여름 겨울?"], ["선택지 A", "여름"], ["선택지 B", "겨울"]]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  await click("문제 내기");
+  await screen.findByText("여름 겨울?");
+});
+
+test("댓글은 고른 뒤에 열리고, 쓰고 지울 수 있다", async () => {
+  openDetail();
+  await screen.findByText("고르면 결과와 댓글이 열려요.");
+  assert.equal(screen.queryByText("치킨이지"), null);
+  await click("라면");
+  await screen.findByText("치킨이지");
+  assert.equal(screen.queryByRole("button", { name: "삭제" }), null);
+  fireEvent.change(screen.getByLabelText("댓글 내용"), { target: { value: "국물이지" } });
+  await click("등록");
+  await screen.findByText("국물이지");
+  await click("삭제");
+  await screen.findByRole("heading", { name: "댓글 1" });
+  assert.deepEqual(backend.comments.map((comment) => comment.user_id), [FRIEND]);
+});
+
+test("댓글 등록에 실패하면 쓰던 글을 남긴다", async () => {
+  muteExpectedErrors();
+  backend.failing = "POST balance_comment";
+  openDetail();
+  await click("라면");
+  const input = (await screen.findByLabelText("댓글 내용")) as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: "국물이지" } });
+  await click("등록");
+  await screen.findByRole("alert");
+  assert.equal(input.value, "국물이지");
+});
+
+test("문제 삭제는 낸 사람만 할 수 있고, 지우면 목록으로 간다", async () => {
+  openDetail();
+  await screen.findByText("평생 하나만?");
+  assert.equal(screen.queryByRole("button", { name: "문제 삭제" }), null);
+  cleanup();
+  backend.games[0].author_id = ME;
+  openDetail();
+  await click("문제 삭제");
+  await waitFor(() => assert.equal(replace.mock.callCount(), 1));
+  assert.equal(backend.games.length, 0);
+  assert.deepEqual(replace.mock.calls[0].arguments, ["/"]);
+});
+
+test("없는 문제는 안내를 보여준다", async () => {
+  openDetail("nope");
+  await screen.findByText(/없는 문제예요/);
+});
+
+function mockGoogleLogin(error: Error | null) {
+  const { auth } = getSupabaseClient()!;
+  return mock.method(auth, "signInWithOAuth", async () => ({ data: { provider: "google", url: null }, error }) as never);
+}
+
+test("로그인 버튼은 보던 화면 주소를 로그인 화면에 넘긴다", async () => {
+  seedSession(false);
+  visit("/games/g1");
+  openDetail();
+  await click("로그인하고 시작하기");
+  assert.deepEqual(push.mock.calls[0].arguments, ["/login?next=%2Fgames%2Fg1"]);
+});
+
+test("계정 확인이 실패하면 기록하고 로그인 버튼을 보여준다", async () => {
+  const logged = muteExpectedErrors();
+  backend.failing = "auth/v1/user";
+  open(<LoginPage />);
+  await button("Google로 계속하기");
+  assert.equal(logged.mock.callCount(), 1);
+});
+
+test("비로그인 방문은 오류로 기록하지 않는다", async () => {
+  const logged = muteExpectedErrors();
+  seedSession(false);
+  open(<LoginPage />);
+  await button("Google로 계속하기");
+  assert.equal(logged.mock.callCount(), 0);
+});
+
+test("구글 로그인은 보던 화면 주소를 콜백까지 가져간다", async () => {
+  seedSession(false);
+  visit("/login?next=%2Fgames%2Fg1");
+  const signIn = mockGoogleLogin(null);
+  open(<LoginPage />);
+  await click("Google로 계속하기");
+  assert.deepEqual(signIn.mock.calls[0].arguments, [
+    { provider: "google", options: { redirectTo: "http://localhost/auth/callback?next=%2Fgames%2Fg1" } },
+  ]);
+});
+
+test("구글 로그인을 시작하지 못하면 알리고 다시 누를 수 있다", async () => {
+  muteExpectedErrors();
+  seedSession(false);
+  mockGoogleLogin(new Error("고장"));
+  open(<LoginPage />);
+  await click("Google로 계속하기");
+  assert.match((await screen.findByRole("alert")).textContent!, /시작하지 못했어요/);
+  assert.equal(((await button("Google로 계속하기")) as HTMLButtonElement).disabled, false);
+});
+
+test("이미 로그인했으면 로그인 화면에서 원래 화면으로 보낸다", async () => {
+  visit("/login?next=%2Fgames%2Fg1");
+  open(<LoginPage />);
+  await waitFor(() => assert.deepEqual(replace.mock.calls[0]?.arguments, ["/games/g1"]));
+});
+
+test("콜백은 원래 화면으로 돌려보내고, 외부 주소면 홈으로 보낸다", async () => {
+  for (const [next, expected] of [["/games/g1", "/games/g1"], ["//evil.com", "/"]]) {
+    replace.mock.resetCalls();
+    visit(`/auth/callback?next=${encodeURIComponent(next)}`);
+    open(<AuthCallbackPage />);
+    await waitFor(() => assert.deepEqual(replace.mock.calls[0]?.arguments, [expected]));
+    cleanup();
+  }
+});
+
+test("콜백에 로그인 정보가 없으면 실패를 알리고 이동하지 않는다", async () => {
+  seedSession(false);
+  visit("/auth/callback?next=%2Fgames%2Fg1");
+  open(<AuthCallbackPage />);
+  await screen.findByText("로그인에 실패했어요");
+  await screen.findByRole("link", { name: "다시 시도하기" });
+  assert.equal(replace.mock.callCount(), 0);
+});

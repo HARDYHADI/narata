@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { safeNextPath } from "@/lib/auth/safe-next";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 // This app uses supabase-js's default *implicit* OAuth flow (no @supabase/ssr,
@@ -14,60 +15,49 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 // getSession() below awaits that initialization before resolving.
 // See: https://supabase.com/docs/guides/auth/sessions/implicit-flow
 
-export default function AuthCallbackPage() {
+/** 로그인을 마무리하고 원래 화면으로 보낸다. 실패하면 안내 문구를 돌려준다. */
+function useFinishLogin(): string | null {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseClient();
-    if (!supabase) {
-      setError("로그인 설정이 아직 완료되지 않았어요.");
-      return;
-    }
-
     let cancelled = false;
+    async function finish() {
+      const supabase = getSupabaseClient();
+      if (!supabase) return setError("로그인 설정이 아직 완료되지 않았어요.");
 
-    (async () => {
-      const next = new URLSearchParams(window.location.search).get("next");
-      const safeNext = next && next.startsWith("/") ? next : "/";
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      const nextPath = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) console.error(sessionError);
       if (cancelled) return;
-
-      if (session) {
-        router.replace(safeNext);
-      } else {
-        setError("로그인에 실패했어요. 다시 시도해주세요.");
-      }
-    })();
-
+      if (data.session) router.replace(nextPath);
+      else setError("다시 시도해주세요.");
+    }
+    void finish();
     return () => {
       cancelled = true;
     };
   }, [router]);
 
+  return error;
+}
+
+export default function AuthCallbackPage() {
+  const error = useFinishLogin();
+
   return (
-    <div
-      className="wrap"
-      style={{ minHeight: "70vh", display: "flex", alignItems: "center", justifyContent: "center" }}
-    >
-      <div className="card" style={{ padding: 40, width: "100%", maxWidth: 380, textAlign: "center" }}>
+    <main>
+      <div className="card auth-card">
         {error ? (
           <>
-            <h1 style={{ fontSize: 22, margin: "0 0 8px" }}>로그인에 실패했어요</h1>
-            <p className="muted" style={{ margin: "0 0 24px" }}>
-              {error}
-            </p>
-            <Link href="/login" className="btn orange">
-              다시 시도하기
-            </Link>
+            <h1>로그인에 실패했어요</h1>
+            <p>{error}</p>
+            <Link href="/login" className="btn primary">다시 시도하기</Link>
           </>
         ) : (
-          <p className="muted">로그인 처리 중입니다...</p>
+          <p>로그인 처리 중입니다...</p>
         )}
       </div>
-    </div>
+    </main>
   );
 }

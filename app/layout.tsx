@@ -3,7 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "narata",
-  description: "narata",
+  description: "친구들끼리 하는 밸런스 게임",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
