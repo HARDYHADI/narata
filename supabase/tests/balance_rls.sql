@@ -80,15 +80,37 @@ select pg_temp.denied('delete from public.bamboo_post', '대나무숲 직접 삭
 select pg_temp.login(2);
 select pg_temp.check_that((select string_agg(body, ',') from public.bamboo_post) = '비밀', '멤버는 대나무숲 글을 읽는다');
 select pg_temp.check_that(not public.delete_bamboo_post((select id from public.bamboo_post), '틀린키'), '삭제 키가 다르면 못 지운다');
+select public.set_bamboo_reaction((select id from public.bamboo_post), '🔥', true);
+select public.set_bamboo_reaction((select id from public.bamboo_post), '🔥', true);
+select pg_temp.check_that((select total = 1 and mine from public.bamboo_reactions()), '공감은 한 사람이 한 번만 센다');
+select pg_temp.denied('select * from public.bamboo_reaction', '누가 공감했는지 조회 불가');
+select pg_temp.denied('insert into public.bamboo_reaction (post_id, user_id, emoji) select id, ''10000000-0000-0000-0000-000000000000'', ''🔥'' from public.bamboo_post', '남의 이름으로 공감 차단');
+do $$ begin
+  perform public.set_bamboo_reaction((select id from public.bamboo_post), '💩', true);
+  raise exception 'FAIL: 정하지 않은 이모지가 저장됨';
+exception when check_violation then raise notice 'ok: 정해 둔 이모지만 공감 가능';
+end $$;
+select pg_temp.login(1);
+select pg_temp.check_that((select total = 1 and not mine from public.bamboo_reactions()), '남의 공감은 개수만 보인다');
+select public.set_bamboo_reaction((select id from public.bamboo_post), '🔥', false);
+select pg_temp.check_that((select total from public.bamboo_reactions()) = 1, '남의 공감은 취소할 수 없다');
+select public.set_bamboo_reaction((select id from public.bamboo_post), '🔥', true);
+select pg_temp.check_that((select total = 2 and mine from public.bamboo_reactions()), '여러 사람의 공감을 더한다');
+select public.set_bamboo_reaction((select id from public.bamboo_post), '🔥', false);
+select pg_temp.check_that((select total = 1 and not mine from public.bamboo_reactions()), '내 공감을 취소한다');
 select pg_temp.login(4);
+select pg_temp.check_that((select count(*) from public.bamboo_reactions()) = 0, '멤버가 아니면 공감 수를 못 본다');
+select pg_temp.denied(format('select public.set_bamboo_reaction(%L, ''🔥'', true)', current_setting('test.post')::jsonb->>'id'), '멤버가 아니면 공감할 수 없다');
 select pg_temp.check_that((select count(id) from public.bamboo_post) = 0, '멤버가 아니면 대나무숲을 못 읽는다');
 select pg_temp.denied(format('select public.delete_bamboo_post(%L, %L)', current_setting('test.post')::jsonb->>'id', current_setting('test.post')::jsonb->>'delete_key'), '멤버가 아니면 키가 있어도 못 지운다');
 select pg_temp.login(1);
 select pg_temp.check_that(public.delete_bamboo_post((current_setting('test.post')::jsonb->>'id')::uuid, current_setting('test.post')::jsonb->>'delete_key'), '삭제 키가 맞으면 지운다');
-select pg_temp.check_that((select count(id) from public.bamboo_post) = 0, '지운 글은 남지 않는다');
+select pg_temp.check_that((select count(id) from public.bamboo_post) = 0 and (select count(*) from public.bamboo_reactions()) = 0, '지운 글과 공감은 남지 않는다');
 
 set local role anon;
 select pg_temp.denied('select id from public.bamboo_post', '비로그인 대나무숲 조회 차단');
+select pg_temp.denied('select * from public.bamboo_reactions()', '비로그인 공감 조회 차단');
+select pg_temp.denied('select public.set_bamboo_reaction(gen_random_uuid(), ''🔥'', true)', '비로그인 공감 차단');
 select pg_temp.denied('select public.create_bamboo_post(''x'')', '비로그인 대나무숲 쓰기 차단');
 select pg_temp.denied('select * from public.balance_game', '비로그인 조회 차단');
 select pg_temp.denied('select public.is_balance_member()', '비로그인 함수 호출 차단');

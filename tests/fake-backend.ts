@@ -15,6 +15,7 @@ export class FakeBackend {
   games: Row[] = [{ id: "g1", author_id: FRIEND, question: "평생 하나만?", option_a: "라면", option_b: "치킨", created_at: "2026-12-24T00:00:00Z" }];
   votes: Row[] = [{ game_id: "g1", user_id: FRIEND, choice: "B" }];
   posts: Row[] = [{ id: "p1", body: "사실 나 라면 싫어해", created_at: "2026-12-24T00:00:00Z" }];
+  reactions = [{ post_id: "p1", emoji: "😂", total: 2, mine: false }];
   comments: Row[] = [{ id: "c1", game_id: "g1", user_id: FRIEND, body: "치킨이지", created_at: "2026-12-24T00:00:00Z" }];
 
   install() {
@@ -39,6 +40,8 @@ export class FakeBackend {
     if (path === "rpc/create_balance_invite") return `made-${++this.invitesMade}`;
     if (path === "rpc/balance_member_names") return this.joined ? NAMES : [];
     if (path === "bamboo_post") return this.posts;
+    if (path === "rpc/bamboo_reactions") return this.reactions.filter((reaction) => reaction.total > 0);
+    if (path === "rpc/set_bamboo_reaction") return this.react(body.p_post_id, body.p_emoji, Boolean(body.p_on));
     if (path === "rpc/create_bamboo_post") {
       this.posts.unshift({ id: "p2", body: body.p_body, created_at: "2026-12-24T01:00:00Z" });
       return { id: "p2", delete_key: "key-p2" };
@@ -60,6 +63,13 @@ export class FakeBackend {
       if (method === "DELETE") this.games = this.games.filter((game) => game.id !== id);
       else this.games.unshift({ ...body, id: "g2", author_id: ME, created_at: "2026-12-24T01:00:00Z" });
     }
+    return null;
+  }
+
+  private react(postId: string, emoji: string, mine: boolean) {
+    const found = this.reactions.find((row) => row.post_id === postId && row.emoji === emoji);
+    if (!found) this.reactions.push({ post_id: postId, emoji, total: 1, mine });
+    else if (found.mine !== mine) Object.assign(found, { mine, total: found.total + (mine ? 1 : -1) });
     return null;
   }
 

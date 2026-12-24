@@ -7,6 +7,7 @@ import { useEffect } from "react";
 const MENU = [
   { href: "/", label: "밸런스 게임", isCurrent: (path: string) => path === "/" || path.startsWith("/games/") },
   { href: "/bamboo", label: "대나무숲", isCurrent: (path: string) => path === "/bamboo" },
+  { href: "/fortune", label: "오늘의 운세", isCurrent: (path: string) => path === "/fortune" },
 ];
 
 /** 넓은 화면에서는 항상 보이고, 좁은 화면에서는 open 일 때만 왼쪽에서 덮는다. */

@@ -103,15 +103,27 @@ test("초대 코드를 만들어 받는다", async () => {
 });
 
 test("대나무숲 글을 최신순으로 읽고, 다듬어 올리고, 삭제 키로 지운다", async () => {
-  const read = fakeDb([{ id: "p1", body: "비밀", created_at: "t" }]);
-  assert.deepEqual(await bamboo.fetchPosts(read.db), [{ id: "p1", body: "비밀", createdAt: "t" }]);
-  assert.equal(read.sent[0].params.get("order"), "created_at.desc");
+  const read = fakeDb([{ id: "p1", body: "비밀", created_at: "t", post_id: "p1", emoji: "🔥", total: 2, mine: true }]);
+  const none = { total: 0, mine: false };
+  assert.deepEqual(await bamboo.fetchPosts(read.db), [
+    { id: "p1", body: "비밀", createdAt: "t", reactions: { "😂": none, "😢": none, "🔥": { total: 2, mine: true } } },
+  ]);
+  assert.deepEqual(read.sent.map((request) => request.path).sort(), ["bamboo_post", "rpc/bamboo_reactions"]);
+  assert.equal(read.sent.find((request) => request.path === "bamboo_post")!.params.get("order"), "created_at.desc");
   const write = fakeDb({ id: "p2", delete_key: "k" });
   assert.deepEqual(await bamboo.createPost(write.db, " 비밀 "), { id: "p2", deleteKey: "k" });
   assert.deepEqual([write.sent[0].path, write.sent[0].body], ["rpc/create_bamboo_post", { p_body: "비밀" }]);
   const remove = fakeDb(true);
   await bamboo.deletePost(remove.db, "p2", "k");
   assert.deepEqual([remove.sent[0].path, remove.sent[0].body], ["rpc/delete_bamboo_post", { p_id: "p2", p_delete_key: "k" }]);
+});
+
+test("공감을 켜고 끈다", async () => {
+  for (const on of [true, false]) {
+    const { db, sent } = fakeDb(null);
+    await bamboo.setReaction(db, "p1", "🔥", on);
+    assert.deepEqual([sent[0].path, sent[0].body], ["rpc/set_bamboo_reaction", { p_post_id: "p1", p_emoji: "🔥", p_on: on }]);
+  }
 });
 
 test("삭제 키가 맞지 않으면 지웠다고 하지 않는다", async () => {
@@ -125,7 +137,7 @@ test("서버 오류를 삼키지 않고 그대로 던진다", async () => {
     () => api.createGame(db, { question: "q", optionA: "a", optionB: "b" }), () => api.deleteGame(db, "g"),
     () => api.castVote(db, "g", "A"), () => api.fetchComments(db, "g"), () => api.addComment(db, "g", "b"),
     () => api.deleteComment(db, "c"), () => bamboo.fetchPosts(db), () => bamboo.createPost(db, "b"),
-    () => bamboo.deletePost(db, "p", "k"),
+    () => bamboo.deletePost(db, "p", "k"), () => bamboo.setReaction(db, "p", "🔥", true),
   ];
   for (const call of calls) await assert.rejects(call, { code: "42501" });
 });
