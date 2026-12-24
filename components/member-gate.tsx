@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clearInvite, readInvite } from "@/lib/auth/invite";
 import { fetchMemberNames, joinAsMember } from "@/lib/balance/api";
 import type { MemberNames } from "@/lib/balance/model";
 import { useAction } from "@/lib/balance/use-action";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import Sidebar from "./sidebar";
 
 type Member = { db: SupabaseClient; userId: string; names: MemberNames };
 type GateState =
@@ -93,7 +94,9 @@ function GateMessage({ status }: { status: Exclude<GateState["status"], "member"
 /** supabase-js 는 서버 요청이 실패해도 이 기기의 로그인은 지운다. 남을 수 있는 건 다른 기기의 로그인이다. */
 const SIGN_OUT_FAILURE = "로그아웃을 서버에 전하지 못했어요. 다른 기기에는 로그인이 남아 있을 수 있어요.";
 
-function Header({ db, state }: { db: SupabaseClient | null; state: GateState }) {
+type HeaderProps = { db: SupabaseClient | null; state: GateState; menuOpen: boolean; onToggleMenu: () => void };
+
+function Header({ db, state, menuOpen, onToggleMenu }: HeaderProps) {
   const { busy, error, setError, run } = useAction();
   const signedIn = state.status === "member" || state.status === "not-member";
 
@@ -107,6 +110,17 @@ function Header({ db, state }: { db: SupabaseClient | null; state: GateState }) 
 
   return (
     <header className="header">
+      {state.status === "member" && (
+        <button
+          type="button"
+          className="btn text menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="sidebar"
+          onClick={onToggleMenu}
+        >
+          메뉴
+        </button>
+      )}
       <Link href="/" className="logo">narata</Link>
       {state.status === "member" && <span className="me">{state.member.names[state.member.userId]}</span>}
       {db && signedIn && (
@@ -120,16 +134,23 @@ function Header({ db, state }: { db: SupabaseClient | null; state: GateState }) 
 export default function MemberGate({ children }: { children: React.ReactNode }) {
   const [db] = useState(getSupabaseClient);
   const state = useGateState(db);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
   return (
     <>
-      <Header db={db} state={state} />
-      <main>
-        {state.status === "member" ? (
-          <MemberContext.Provider value={state.member}>{children}</MemberContext.Provider>
-        ) : (
+      <Header db={db} state={state} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen(!menuOpen)} />
+      {state.status === "member" ? (
+        <div className="with-sidebar">
+          <Sidebar open={menuOpen} onClose={closeMenu} />
+          <main>
+            <MemberContext.Provider value={state.member}>{children}</MemberContext.Provider>
+          </main>
+        </div>
+      ) : (
+        <main>
           <GateMessage status={state.status} />
-        )}
-      </main>
+        </main>
+      )}
     </>
   );
 }

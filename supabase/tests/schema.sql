@@ -7,17 +7,17 @@ declare
 begin
   select string_agg(relname, ',' order by relname) into relations from pg_class
     where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'S', 'f');
-  if relations is distinct from 'balance_comment,balance_game,balance_invite,balance_member,balance_vote' then
+  if relations is distinct from 'balance_comment,balance_game,balance_invite,balance_member,balance_vote,bamboo_post' then
     raise exception 'FAIL: 예상과 다른 테이블: %', relations;
   end if;
-  raise notice 'ok: 밸런스 게임 테이블만 있음';
+  raise notice 'ok: 정해 둔 테이블만 있음';
 
   select string_agg(proname, ',' order by proname) into functions from pg_proc
     where pronamespace = 'public'::regnamespace;
-  if functions is distinct from 'balance_member_names,create_balance_invite,has_balance_vote,is_balance_member,join_balance' then
+  if functions is distinct from 'balance_member_names,create_balance_invite,create_bamboo_post,delete_bamboo_post,has_balance_vote,is_balance_member,join_balance' then
     raise exception 'FAIL: 예상과 다른 함수: %', functions;
   end if;
-  raise notice 'ok: 밸런스 게임 함수만 있음';
+  raise notice 'ok: 정해 둔 함수만 있음';
 
   select string_agg(typname, ',') into types from pg_type
     where typnamespace = 'public'::regnamespace and typtype in ('e', 'd');

@@ -14,6 +14,7 @@ export class FakeBackend {
   failing: string | null = null;
   games: Row[] = [{ id: "g1", author_id: FRIEND, question: "평생 하나만?", option_a: "라면", option_b: "치킨", created_at: "2026-12-24T00:00:00Z" }];
   votes: Row[] = [{ game_id: "g1", user_id: FRIEND, choice: "B" }];
+  posts: Row[] = [{ id: "p1", body: "사실 나 라면 싫어해", created_at: "2026-12-24T00:00:00Z" }];
   comments: Row[] = [{ id: "c1", game_id: "g1", user_id: FRIEND, body: "치킨이지", created_at: "2026-12-24T00:00:00Z" }];
 
   install() {
@@ -37,6 +38,16 @@ export class FakeBackend {
     }
     if (path === "rpc/create_balance_invite") return `made-${++this.invitesMade}`;
     if (path === "rpc/balance_member_names") return this.joined ? NAMES : [];
+    if (path === "bamboo_post") return this.posts;
+    if (path === "rpc/create_bamboo_post") {
+      this.posts.unshift({ id: "p2", body: body.p_body, created_at: "2026-12-24T01:00:00Z" });
+      return { id: "p2", delete_key: "key-p2" };
+    }
+    if (path === "rpc/delete_bamboo_post") {
+      const before = this.posts.length;
+      this.posts = this.posts.filter((post) => post.id !== body.p_id || body.p_delete_key !== `key-${post.id}`);
+      return this.posts.length < before;
+    }
     const id = params.get("id")?.replace("eq.", "");
     if (path === "balance_vote") {
       this.votes = [...this.votes.filter((vote) => vote.user_id !== ME), { ...body, user_id: ME }];

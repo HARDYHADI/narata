@@ -70,7 +70,26 @@ select pg_temp.login(4);
 select pg_temp.check_that(not public.join_balance('초대코드') and not public.is_balance_member(), '구글이 아닌 계정은 등록 불가');
 select pg_temp.check_that((select count(*) from public.balance_game) = 0, '구글이 아닌 계정은 문제를 못 본다');
 
+select pg_temp.denied('select public.create_bamboo_post(''x'')', '멤버가 아니면 대나무숲에 못 쓴다');
+
+select pg_temp.login(1);
+select set_config('test.post', public.create_bamboo_post(' 비밀 ')::text, true);
+select pg_temp.denied('select * from public.bamboo_post', '삭제 키 해시 조회 불가');
+select pg_temp.denied('insert into public.bamboo_post (body, delete_key_hash) values (''x'', ''x'')', '대나무숲 직접 쓰기 차단');
+select pg_temp.denied('delete from public.bamboo_post', '대나무숲 직접 삭제 차단');
+select pg_temp.login(2);
+select pg_temp.check_that((select string_agg(body, ',') from public.bamboo_post) = '비밀', '멤버는 대나무숲 글을 읽는다');
+select pg_temp.check_that(not public.delete_bamboo_post((select id from public.bamboo_post), '틀린키'), '삭제 키가 다르면 못 지운다');
+select pg_temp.login(4);
+select pg_temp.check_that((select count(id) from public.bamboo_post) = 0, '멤버가 아니면 대나무숲을 못 읽는다');
+select pg_temp.denied(format('select public.delete_bamboo_post(%L, %L)', current_setting('test.post')::jsonb->>'id', current_setting('test.post')::jsonb->>'delete_key'), '멤버가 아니면 키가 있어도 못 지운다');
+select pg_temp.login(1);
+select pg_temp.check_that(public.delete_bamboo_post((current_setting('test.post')::jsonb->>'id')::uuid, current_setting('test.post')::jsonb->>'delete_key'), '삭제 키가 맞으면 지운다');
+select pg_temp.check_that((select count(id) from public.bamboo_post) = 0, '지운 글은 남지 않는다');
+
 set local role anon;
+select pg_temp.denied('select id from public.bamboo_post', '비로그인 대나무숲 조회 차단');
+select pg_temp.denied('select public.create_bamboo_post(''x'')', '비로그인 대나무숲 쓰기 차단');
 select pg_temp.denied('select * from public.balance_game', '비로그인 조회 차단');
 select pg_temp.denied('select public.is_balance_member()', '비로그인 함수 호출 차단');
 select pg_temp.denied('select public.join_balance(''초대코드'')', '비로그인 등록 차단');

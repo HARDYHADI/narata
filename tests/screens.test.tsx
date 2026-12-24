@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { after, afterEach, beforeEach, mock, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import AuthCallbackPage from "../app/auth/callback/page";
 import LoginPage from "../app/login/page";
+import BambooBoard from "../components/bamboo-board";
 import GameDetail from "../components/game-detail";
 import GameList from "../components/game-list";
 import MemberGate from "../components/member-gate";
@@ -40,7 +42,9 @@ const visit = (path: string) => window.history.replaceState(null, "", path);
 function open(page: React.ReactNode) {
   const router = { replace, push, refresh() {}, back() {}, forward() {}, prefetch() {} };
   return render(
-    <AppRouterContext.Provider value={router as never}>{page}</AppRouterContext.Provider>
+    <AppRouterContext.Provider value={router as never}>
+      <PathnameContext.Provider value={window.location.pathname}>{page}</PathnameContext.Provider>
+    </AppRouterContext.Provider>
   );
 }
 const openList = () => open(<MemberGate><GameList /></MemberGate>);
@@ -251,6 +255,82 @@ test("문제 삭제는 낸 사람만 할 수 있고, 지우면 목록으로 간�
 test("없는 문제는 안내를 보여준다", async () => {
   openDetail("nope");
   await screen.findByText(/없는 문제예요/);
+});
+
+const openBamboo = () => {
+  visit("/bamboo");
+  return open(<MemberGate><BambooBoard /></MemberGate>);
+};
+
+test("사이드바에서 지금 보는 메뉴를 표시한다", async () => {
+  for (const [path, current] of [["/", "밸런스 게임"], ["/games/g1", "밸런스 게임"], ["/bamboo", "대나무숲"]]) {
+    visit(path);
+    open(<MemberGate>내용</MemberGate>);
+    const links = await screen.findAllByRole("link", { name: /밸런스 게임|대나무숲/ });
+    assert.deepEqual(links.map((link) => link.getAttribute("href")), ["/", "/bamboo"]);
+    assert.deepEqual(links.filter((link) => link.getAttribute("aria-current")).map((link) => link.textContent), [current]);
+    cleanup();
+  }
+});
+
+test("메뉴 버튼으로 사이드바를 열고, 버튼·바깥·Esc 로 닫는다", async () => {
+  openList();
+  const toggle = await button("메뉴");
+  const isOpen = () => toggle.getAttribute("aria-expanded") === "true";
+  assert.equal(isOpen(), false);
+  const closers = [
+    () => fireEvent.click(toggle),
+    () => fireEvent.click(screen.getByRole("button", { name: "메뉴 닫기" })),
+    () => fireEvent.keyDown(window as never, { key: "Escape" }),
+  ];
+  for (const close of closers) {
+    fireEvent.click(toggle);
+    assert.equal(isOpen(), true);
+    close();
+    assert.equal(isOpen(), false);
+  }
+});
+
+test("멤버가 아니면 사이드바가 없다", async () => {
+  backend.joined = false;
+  openBamboo();
+  await screen.findByText(/초대받은 친구만/);
+  assert.equal(screen.queryByRole("navigation"), null);
+  assert.equal(screen.queryByText("사실 나 라면 싫어해"), null);
+});
+
+test("대나무숲에 이름 없이 글을 쓰고, 내가 쓴 글만 지울 수 있다", async () => {
+  openBamboo();
+  await screen.findByText("사실 나 라면 싫어해");
+  assert.equal(screen.queryByRole("button", { name: "삭제" }), null);
+  assert.equal(((await button("외치기")) as HTMLButtonElement).disabled, true);
+  fireEvent.change(screen.getByLabelText("대나무숲 글"), { target: { value: "치킨도 싫어" } });
+  await click("외치기");
+  const post = (await screen.findByText("치킨도 싫어", { selector: ".post-body" })).closest("article")!;
+  assert.doesNotMatch(post.textContent!, /민수/);
+  await click("삭제");
+  await waitFor(() => assert.ok(!screen.queryByText("치킨도 싫어")));
+  assert.deepEqual(backend.posts.map((row) => row.id), ["p1"]);
+  assert.equal(localStorage.getItem("bamboo-delete-keys"), "{}");
+});
+
+test("대나무숲 글 등록에 실패하면 쓰던 글을 남긴다", async () => {
+  muteExpectedErrors();
+  backend.failing = "create_bamboo_post";
+  openBamboo();
+  const input = (await screen.findByLabelText("대나무숲 글")) as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: "비밀" } });
+  await click("외치기");
+  await screen.findByRole("alert");
+  assert.equal(input.value, "비밀");
+});
+
+test("대나무숲을 불러오지 못하면 알린다", async () => {
+  muteExpectedErrors();
+  backend.failing = "GET bamboo_post";
+  openBamboo();
+  await screen.findByRole("alert");
+  assert.equal(screen.queryByText(/아직 아무도/), null);
 });
 
 function mockGoogleLogin(error: Error | null) {
