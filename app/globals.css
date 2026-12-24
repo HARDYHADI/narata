@@ -50,6 +50,9 @@ label input { color: var(--text); }
 .new-game { grid-template-columns: 1fr 1fr; }
 .new-game > :not(.field-optionA, .field-optionB) { grid-column: 1 / -1; }
 
+.invite-row { display: flex; gap: 8px; }
+.invite-row .btn { flex: none; }
+
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .option { position: relative; display: grid; align-content: center; gap: 6px; min-width: 0; min-height: 120px; padding: 16px 12px; overflow: hidden; background: var(--card); border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
 .option > :not(.fill) { position: relative; }
