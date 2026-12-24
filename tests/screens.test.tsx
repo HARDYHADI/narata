@@ -9,7 +9,7 @@ import GameDetail from "../components/game-detail";
 import GameList from "../components/game-list";
 import MemberGate from "../components/member-gate";
 import { getSupabaseClient } from "../lib/supabase/client";
-import { FakeBackend, FRIEND, ME, seedSession } from "./fake-backend";
+import { FakeBackend, FRIEND, INVITE, ME, seedSession } from "./fake-backend";
 
 let backend: FakeBackend;
 let replace: ReturnType<typeof mock.fn>;
@@ -56,19 +56,64 @@ test("비로그인이면 로그인 안내만 보인다", async () => {
   assert.equal(screen.queryByText("평생 하나만?"), null);
 });
 
-test("구글로 로그인하면 자동 등록되고 이름과 문제가 바로 보인다", async () => {
+test("초대 링크로 들어오면 등록되고, 주소에서 초대 코드가 사라진다", async () => {
+  backend.joined = false;
+  visit(`/?invite=${INVITE}`);
   openList();
   await screen.findByText("평생 하나만?");
   assert.equal(backend.joined, true);
   await screen.findByText("민수");
+  assert.equal(window.location.pathname + window.location.search, "/");
 });
 
-test("구글 계정이 아니면 막고 로그아웃은 열어둔다", async () => {
-  backend.isGoogleAccount = false;
+test("이미 등록된 멤버는 초대 링크 없이 들어온다", async () => {
   openList();
-  await screen.findByText(/구글 계정으로만/);
-  await button("로그아웃");
-  assert.equal(screen.queryByText("평생 하나만?"), null);
+  await screen.findByText("평생 하나만?");
+});
+
+test("초대 링크가 없거나 틀리거나 구글 계정이 아니면 막고 로그아웃은 열어둔다", async () => {
+  for (const [path, isGoogleAccount] of [["/", true], ["/?invite=wrong", true], [`/?invite=${INVITE}`, false]] as const) {
+    backend.joined = false;
+    backend.isGoogleAccount = isGoogleAccount;
+    visit(path);
+    openList();
+    await screen.findByText(/초대받은 친구만/);
+    await button("로그아웃");
+    assert.equal(screen.queryByText("평생 하나만?"), null);
+    cleanup();
+  }
+});
+
+test("로그인 전 초대 링크 안내는 링크 없이 온 사람에게만 보인다", async () => {
+  seedSession(false);
+  openList();
+  await screen.findByText(/처음 오셨다면/);
+  cleanup();
+  visit(`/?invite=${INVITE}`);
+  openList();
+  await button("로그인하고 시작하기");
+  assert.equal(screen.queryByText(/처음 오셨다면/), null);
+});
+
+test("초대 코드는 로그인 화면, 구글, 콜백을 거쳐 원래 주소로 돌아온다", async () => {
+  seedSession(false);
+  visit(`/?invite=${INVITE}`);
+  openList();
+  await click("로그인하고 시작하기");
+  const loginPath = String(push.mock.calls[0].arguments[0]);
+  cleanup();
+
+  visit(loginPath);
+  const signIn = mockGoogleLogin(null);
+  open(<LoginPage />);
+  await click("Google로 계속하기");
+  const [{ options }] = signIn.mock.calls[0].arguments as unknown as [{ options: { redirectTo: string } }];
+  cleanup();
+
+  seedSession(true);
+  visit(options.redirectTo);
+  open(<AuthCallbackPage />);
+  await waitFor(() => assert.deepEqual(replace.mock.calls[0]?.arguments, [`/?invite=${INVITE}`]));
 });
 
 test("멤버 등록에 실패하면 오류를 알린다", async () => {
