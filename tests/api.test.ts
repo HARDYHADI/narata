@@ -95,10 +95,16 @@ test("멤버로 등록하고 이름을 읽는다", async () => {
   assert.deepEqual(await api.fetchMemberNames(fakeDb([{ user_id: "u1", name: "민수" }]).db), { u1: "민수" });
 });
 
+test("초대 코드를 만들어 받는다", async () => {
+  const { db, sent } = fakeDb("abc");
+  assert.equal(await api.createInvite(db), "abc");
+  assert.deepEqual([sent[0].method, sent[0].path], ["POST", "rpc/create_balance_invite"]);
+});
+
 test("서버 오류를 삼키지 않고 그대로 던진다", async () => {
   const { db } = fakeDb({ message: "거부", code: "42501" }, 403);
   const calls = [
-    () => api.joinAsMember(db, null), () => api.fetchMemberNames(db), () => api.fetchGames(db), () => api.fetchGame(db, "g"),
+    () => api.joinAsMember(db, null), () => api.createInvite(db), () => api.fetchMemberNames(db), () => api.fetchGames(db), () => api.fetchGame(db, "g"),
     () => api.createGame(db, { question: "q", optionA: "a", optionB: "b" }), () => api.deleteGame(db, "g"),
     () => api.castVote(db, "g", "A"), () => api.fetchComments(db, "g"), () => api.addComment(db, "g", "b"),
     () => api.deleteComment(db, "c"),

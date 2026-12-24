@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchGames } from "@/lib/balance/api";
 import { choiceOf, memberName, type Game } from "@/lib/balance/model";
 import { useAction } from "@/lib/balance/use-action";
+import InviteLink from "./invite-link";
 import { useMember } from "./member-gate";
 import NewGameForm from "./new-game-form";
 import VoteBoard from "./vote-board";
@@ -21,6 +22,7 @@ export default function GameList() {
 
   return (
     <>
+      <InviteLink />
       <NewGameForm onCreated={reload} />
       {error && <p className="error" role="alert">{error}</p>}
       {games?.length === 0 && <p className="notice">아직 문제가 없어요. 첫 문제를 내보세요.</p>}

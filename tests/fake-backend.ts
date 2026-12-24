@@ -10,6 +10,7 @@ type Row = Record<string, string>;
 export class FakeBackend {
   isGoogleAccount = true;
   joined = true;
+  invitesMade = 0;
   failing: string | null = null;
   games: Row[] = [{ id: "g1", author_id: FRIEND, question: "평생 하나만?", option_a: "라면", option_b: "치킨", created_at: "2026-12-24T00:00:00Z" }];
   votes: Row[] = [{ game_id: "g1", user_id: FRIEND, choice: "B" }];
@@ -34,6 +35,7 @@ export class FakeBackend {
       this.joined ||= this.isGoogleAccount && body.p_invite === INVITE;
       return this.joined;
     }
+    if (path === "rpc/create_balance_invite") return `made-${++this.invitesMade}`;
     if (path === "rpc/balance_member_names") return this.joined ? NAMES : [];
     const id = params.get("id")?.replace("eq.", "");
     if (path === "balance_vote") {

@@ -21,21 +21,15 @@ npm run dev
 
 초대 링크(`https://narata.net/?invite=코드`)로 들어와 구글로 로그인하면 구글 이름으로 자동 등록된다. 한 번 등록되면 링크 없이 들어온다. 이메일은 `balance_member` 에 저장하지 않는다.
 
-DB 에는 코드의 해시만 있어서 링크를 잃어버리면 다시 볼 수 없다. 아래 작업은 Supabase SQL Editor 에서 한다.
+멤버는 누구나 목록 화면의 "초대 링크 만들기"로 새 링크를 만든다. 이미 보낸 링크도 계속 쓸 수 있고 만료되지 않는다. DB 에는 코드의 해시만 있어서 만든 링크를 나중에 다시 볼 수는 없다.
 
-초대 링크를 새로 만든다. 결과로 새 링크가 나오고, 이전 링크는 바로 막힌다. 이미 등록된 사람은 영향이 없다.
+아래 작업은 Supabase SQL Editor 에서 한다. 링크가 새어 나가면 지금까지 만든 링크를 모두 막는다. 이미 등록된 사람은 영향이 없다.
 
 ```sql
-with new_code as materialized (
-  select replace(gen_random_uuid()::text, '-', '') as code
-), saved as (
-  update public.balance_invite
-  set code_hash = encode(sha256(convert_to((select code from new_code), 'UTF8')), 'hex')
-)
-select 'https://narata.net/?invite=' || code as invite_link from new_code;
+delete from public.balance_invite;
 ```
 
-멤버를 내보낸다. 링크를 아는 사람은 다시 등록할 수 있으니 초대 링크도 새로 만든다.
+멤버를 내보낸다. 링크를 아는 사람은 다시 등록할 수 있으니 위의 SQL 로 링크도 모두 막는다.
 
 ```sql
 delete from public.balance_member where name = '이름';
@@ -52,7 +46,7 @@ update public.balance_member set name = '새 이름' where name = '기존 이름
 | 테이블 | 내용 |
 |---|---|
 | `balance_member` | 구글로 로그인한 사람과 표시 이름 |
-| `balance_invite` | 현재 초대 코드의 해시 한 줄 |
+| `balance_invite` | 쓸 수 있는 초대 코드의 해시 |
 | `balance_game` | 질문과 선택지 두 개 |
 | `balance_vote` | 문제마다 한 사람당 하나의 선택 |
 | `balance_comment` | 댓글 |

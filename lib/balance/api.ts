@@ -35,6 +35,13 @@ export async function joinAsMember(db: SupabaseClient, invite: string | null): P
   return data === true;
 }
 
+/** 새 초대 코드를 만든다. 서버에는 해시만 남아 이 코드를 다시 받을 수는 없다. */
+export async function createInvite(db: SupabaseClient): Promise<string> {
+  const { data, error } = await db.rpc("create_balance_invite");
+  if (error) throw error;
+  return data as string;
+}
+
 export async function fetchMemberNames(db: SupabaseClient): Promise<MemberNames> {
   const { data, error } = await db.rpc("balance_member_names");
   if (error) throw error;

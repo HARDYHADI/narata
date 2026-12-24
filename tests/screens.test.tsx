@@ -95,6 +95,43 @@ test("로그인 전 초대 링크 안내는 링크 없이 온 사람에게만 �
   assert.equal(screen.queryByText(/처음 오셨다면/), null);
 });
 
+function mockClipboard(writeText: (text: string) => Promise<void>) {
+  const write = mock.fn(writeText);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+  return write;
+}
+
+test("초대 링크를 만들고 복사한다", async () => {
+  const write = mockClipboard(async () => {});
+  openList();
+  await click("초대 링크 만들기");
+  const input = (await screen.findByLabelText("초대 링크")) as HTMLInputElement;
+  assert.equal(input.value, "http://localhost/?invite=made-1");
+  await click("복사");
+  await button("복사했어요");
+  assert.deepEqual(write.mock.calls[0].arguments, [input.value]);
+});
+
+test("복사가 막히면 알리고 링크는 남겨 직접 복사하게 한다", async () => {
+  muteExpectedErrors();
+  mockClipboard(async () => { throw new Error("권한 없음"); });
+  openList();
+  await click("초대 링크 만들기");
+  await click("복사");
+  assert.match((await screen.findByRole("alert")).textContent!, /직접 복사해주세요/);
+  await screen.findByLabelText("초대 링크");
+  await button("복사");
+});
+
+test("초대 링크를 만들지 못하면 알리고 다시 누를 수 있다", async () => {
+  muteExpectedErrors();
+  backend.failing = "create_balance_invite";
+  openList();
+  await click("초대 링크 만들기");
+  assert.match((await screen.findByRole("alert")).textContent!, /처리하지 못했어요/);
+  assert.equal(((await button("초대 링크 만들기")) as HTMLButtonElement).disabled, false);
+});
+
 test("초대 코드는 로그인 화면, 구글, 콜백을 거쳐 원래 주소로 돌아온다", async () => {
   seedSession(false);
   visit(`/?invite=${INVITE}`);
