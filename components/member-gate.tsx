@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchIsMember, fetchMemberNames } from "@/lib/balance/api";
+import { fetchMemberNames, joinAsMember } from "@/lib/balance/api";
 import type { MemberNames } from "@/lib/balance/model";
 import { useAction } from "@/lib/balance/use-action";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -34,7 +34,7 @@ function useUserId(db: SupabaseClient | null): string | null | undefined {
 }
 
 async function loadGateState(db: SupabaseClient, userId: string): Promise<GateState> {
-  if (!(await fetchIsMember(db))) return { status: "not-member" };
+  if (!(await joinAsMember(db))) return { status: "not-member" };
   return { status: "member", member: { db, userId, names: await fetchMemberNames(db) } };
 }
 
@@ -66,7 +66,7 @@ function GateMessage({ status }: { status: Exclude<GateState["status"], "member"
   const router = useRouter();
   if (status === "loading") return <p className="notice">불러오는 중...</p>;
   if (status === "not-member") {
-    return <p className="notice">친구 명단에 없는 계정이에요. 다른 구글 계정으로 로그인해보세요.</p>;
+    return <p className="notice">구글 계정으로만 들어올 수 있어요. 로그아웃하고 다시 로그인해주세요.</p>;
   }
   if (status === "error") {
     return <p className="notice error" role="alert">불러오지 못했어요. 새로고침해주세요.</p>;

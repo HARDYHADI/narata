@@ -15,7 +15,8 @@ export type NewGame = Pick<Game, "question" | "optionA" | "optionB">;
 export type MemberNames = Record<string, string>;
 
 export const LIMITS = { question: 100, option: 60, comment: 500 } as const;
-const UNKNOWN_MEMBER = "떠난 친구";
+/** 이름 목록을 받은 뒤에 가입한 사람. 새로고침하면 이름이 나온다. */
+const UNKNOWN_MEMBER = "새 친구";
 
 export function memberName(names: MemberNames, userId: string): string {
   return names[userId] ?? UNKNOWN_MEMBER;

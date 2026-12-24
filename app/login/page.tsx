@@ -72,7 +72,7 @@ export default function LoginPage() {
       <div className="card auth-card">
         <Link href="/" className="logo">narata</Link>
         <h1>로그인</h1>
-        <p>친구 명단에 있는 구글 계정으로 로그인해주세요.</p>
+        <p>구글로 로그인하면 바로 참여할 수 있어요.</p>
         <button type="button" className="btn primary" onClick={start} disabled={starting}>
           {starting ? "이동 중..." : "Google로 계속하기"}
         </button>
