@@ -88,16 +88,17 @@ test("삭제는 지정한 한 건만 대상으로 한다", async () => {
 
 test("멤버로 등록하고 이름을 읽는다", async () => {
   const joined = fakeDb(true);
-  assert.equal(await api.joinAsMember(joined.db), true);
+  assert.equal(await api.joinAsMember(joined.db, "secret"), true);
   assert.deepEqual([joined.sent[0].method, joined.sent[0].path], ["POST", "rpc/join_balance"]);
-  assert.equal(await api.joinAsMember(fakeDb(false).db), false);
+  assert.deepEqual(joined.sent[0].body, { p_invite: "secret" });
+  assert.equal(await api.joinAsMember(fakeDb(false).db, null), false);
   assert.deepEqual(await api.fetchMemberNames(fakeDb([{ user_id: "u1", name: "민수" }]).db), { u1: "민수" });
 });
 
 test("서버 오류를 삼키지 않고 그대로 던진다", async () => {
   const { db } = fakeDb({ message: "거부", code: "42501" }, 403);
   const calls = [
-    () => api.joinAsMember(db), () => api.fetchMemberNames(db), () => api.fetchGames(db), () => api.fetchGame(db, "g"),
+    () => api.joinAsMember(db, null), () => api.fetchMemberNames(db), () => api.fetchGames(db), () => api.fetchGame(db, "g"),
     () => api.createGame(db, { question: "q", optionA: "a", optionB: "b" }), () => api.deleteGame(db, "g"),
     () => api.castVote(db, "g", "A"), () => api.fetchComments(db, "g"), () => api.addComment(db, "g", "b"),
     () => api.deleteComment(db, "c"),

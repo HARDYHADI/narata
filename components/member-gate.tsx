@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clearInvite, readInvite } from "@/lib/auth/invite";
 import { fetchMemberNames, joinAsMember } from "@/lib/balance/api";
 import type { MemberNames } from "@/lib/balance/model";
 import { useAction } from "@/lib/balance/use-action";
@@ -34,7 +35,8 @@ function useUserId(db: SupabaseClient | null): string | null | undefined {
 }
 
 async function loadGateState(db: SupabaseClient, userId: string): Promise<GateState> {
-  if (!(await joinAsMember(db))) return { status: "not-member" };
+  if (!(await joinAsMember(db, readInvite()))) return { status: "not-member" };
+  clearInvite();
   return { status: "member", member: { db, userId, names: await fetchMemberNames(db) } };
 }
 
@@ -66,19 +68,21 @@ function GateMessage({ status }: { status: Exclude<GateState["status"], "member"
   const router = useRouter();
   if (status === "loading") return <p className="notice">불러오는 중...</p>;
   if (status === "not-member") {
-    return <p className="notice">구글 계정으로만 들어올 수 있어요. 로그아웃하고 다시 로그인해주세요.</p>;
+    return <p className="notice">초대받은 친구만 들어올 수 있어요. 받은 초대 링크를 다시 열어주세요.</p>;
   }
   if (status === "error") {
     return <p className="notice error" role="alert">불러오지 못했어요. 새로고침해주세요.</p>;
   }
+  const { pathname, search } = window.location;
   return (
     <div className="notice">
       <h1>친구들끼리 하는 밸런스 게임</h1>
       <p>일단 골라야 남들이 뭘 골랐는지 보여요.</p>
+      {!readInvite() && <p>처음 오셨다면 친구에게 받은 초대 링크로 들어와주세요.</p>}
       <button
         type="button"
         className="btn primary"
-        onClick={() => router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`)}
+        onClick={() => router.push(`/login?next=${encodeURIComponent(pathname + search)}`)}
       >
         로그인하고 시작하기
       </button>

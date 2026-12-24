@@ -7,6 +7,8 @@ insert into auth.identities values
   ('30000000-0000-0000-0000-000000000000', 'google', '{"email":"stranger@example.com"}'),
   ('40000000-0000-0000-0000-000000000000', 'email', '{"email":"kim@example.com"}');
 
+update public.balance_invite set code_hash = encode(sha256(convert_to('초대코드', 'UTF8')), 'hex');
+
 create function pg_temp.login(n int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', n || '0000000-0000-0000-0000-000000000000')::text, true)
 $$;
@@ -22,7 +24,12 @@ end $$;
 set local role authenticated;
 select pg_temp.login(1);
 select pg_temp.check_that(not public.is_balance_member(), '들어오기 전에는 멤버가 아니다');
-select pg_temp.check_that(public.join_balance() and public.join_balance(), '구글 계정은 자동 등록, 다시 불러도 안전');
+select pg_temp.check_that(not public.join_balance() and not public.join_balance('') and not public.join_balance('틀린코드'), '초대 코드가 없거나 틀리면 등록 불가');
+select pg_temp.check_that(not public.is_balance_member() and (select count(*) from public.balance_member_names()) = 0, '거절된 계정은 멤버로 남지 않는다');
+select pg_temp.denied('select * from public.balance_invite', '초대 코드 해시 조회 불가');
+select pg_temp.denied('update public.balance_invite set code_hash = ''x''', '초대 코드 변경 불가');
+select pg_temp.check_that(public.join_balance('초대코드'), '초대 코드가 맞으면 등록');
+select pg_temp.check_that(public.join_balance() and public.join_balance('틀린코드'), '등록된 멤버는 초대 코드 없이도 통과');
 select pg_temp.check_that((select string_agg(name, ',') from public.balance_member_names()) = '김철수', '구글 이름으로 한 번만 등록');
 select pg_temp.denied('insert into public.balance_member (user_id, name) values (auth.uid(), ''사칭'')', '멤버 테이블 직접 쓰기 차단');
 insert into public.balance_game (question, option_a, option_b) values ('질문', '가', '나');
@@ -34,7 +41,7 @@ select pg_temp.denied('select * from public.balance_member', '멤버 테이블 �
 select pg_temp.denied(format('insert into public.balance_vote (game_id, user_id, choice) values (%L, ''20000000-0000-0000-0000-000000000000'', ''B'')', current_setting('test.game')), '남의 이름으로 투표 차단');
 
 select pg_temp.login(2);
-select pg_temp.check_that(public.join_balance(), '긴 이름도 등록된다');
+select pg_temp.check_that(public.join_balance('초대코드'), '긴 이름도 등록된다');
 select pg_temp.check_that((select max(char_length(name)) from public.balance_member_names()) <= 20, '이름은 20자로 자른다');
 select pg_temp.check_that((select count(*) from public.balance_game) = 1, '친구는 문제를 본다');
 select pg_temp.check_that((select count(*) from public.balance_vote) = 0, '고르기 전 남의 선택 숨김');
@@ -54,14 +61,15 @@ select pg_temp.login(3);
 select pg_temp.check_that((select count(*) from public.balance_game) = 0 and (select count(*) from public.balance_member_names()) = 0, '등록 전 계정은 아무것도 못 본다');
 select pg_temp.denied('insert into public.balance_game (question, option_a, option_b) values (''q'', ''a'', ''b'')', '등록 전 계정 쓰기 차단');
 select pg_temp.denied(format('insert into public.balance_vote (game_id, choice) values (%L, ''A'')', current_setting('test.game')), '등록 전 계정 투표 차단');
-select pg_temp.check_that(public.join_balance(), '이름 정보가 없어도 등록된다');
+select pg_temp.check_that(public.join_balance('초대코드'), '이름 정보가 없어도 등록된다');
 select pg_temp.check_that((select count(*) from public.balance_game) = 1, '등록하면 바로 문제를 본다');
 select pg_temp.login(4);
-select pg_temp.check_that(not public.join_balance() and not public.is_balance_member(), '구글이 아닌 계정은 등록 불가');
+select pg_temp.check_that(not public.join_balance('초대코드') and not public.is_balance_member(), '구글이 아닌 계정은 등록 불가');
 select pg_temp.check_that((select count(*) from public.balance_game) = 0, '구글이 아닌 계정은 문제를 못 본다');
 
 set local role anon;
 select pg_temp.denied('select * from public.balance_game', '비로그인 조회 차단');
 select pg_temp.denied('select public.is_balance_member()', '비로그인 함수 호출 차단');
-select pg_temp.denied('select public.join_balance()', '비로그인 등록 차단');
+select pg_temp.denied('select public.join_balance(''초대코드'')', '비로그인 등록 차단');
+select pg_temp.denied('select * from public.balance_invite', '비로그인 초대 코드 조회 차단');
 rollback;

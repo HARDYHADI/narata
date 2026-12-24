@@ -7,7 +7,7 @@ declare
 begin
   select string_agg(relname, ',' order by relname) into relations from pg_class
     where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'S', 'f');
-  if relations is distinct from 'balance_comment,balance_game,balance_member,balance_vote' then
+  if relations is distinct from 'balance_comment,balance_game,balance_invite,balance_member,balance_vote' then
     raise exception 'FAIL: 예상과 다른 테이블: %', relations;
   end if;
   raise notice 'ok: 밸런스 게임 테이블만 있음';

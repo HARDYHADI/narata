@@ -28,9 +28,9 @@ function toGame(row: GameRow): Game {
   };
 }
 
-/** 구글 계정이면 멤버로 등록한다(이미 멤버면 그대로). 멤버가 될 수 없는 계정이면 false. */
-export async function joinAsMember(db: SupabaseClient): Promise<boolean> {
-  const { data, error } = await db.rpc("join_balance");
+/** 초대 코드가 맞으면 멤버로 등록한다. 이미 멤버면 코드 없이도 true, 멤버가 될 수 없으면 false. */
+export async function joinAsMember(db: SupabaseClient, invite: string | null): Promise<boolean> {
+  const { data, error } = await db.rpc("join_balance", { p_invite: invite });
   if (error) throw error;
   return data === true;
 }
